@@ -66,6 +66,16 @@
         <text ng-if="g.thr" class="radaraltimeterThr" x="80" y="296" text-anchor="middle">{{g.thr}}</text>
     </svg>
 
+    <!-- the synthetic PAPI, an overlay centred at the top: on final at a locked field only.
+         Computed from the height and the distance, not the field's lights: labelled SYNTH. -->
+    <svg ng-if="papi" class="radaraltimeterPapi" viewBox="0 0 130 40" preserveAspectRatio="xMidYMid meet">
+        <rect class="radaraltimeterPapiBack" x="1" y="1" width="128" height="38" rx="6"></rect>
+        <circle ng-repeat="l in papi.lights" class="radaraltimeterPapiLight"
+            ng-class="l.white ? 'radaraltimeterPapiWhite' : 'radaraltimeterPapiRed'"
+            ng-attr-cx="{{l.x}}" cy="15" r="9"></circle>
+        <text class="radaraltimeterPapiText" x="65" y="35" text-anchor="middle">SYNTH PAPI {{papi.pathDeg | number:1}}°</text>
+    </svg>
+
     <!-- the pilot decides: each button always works and wins over the estimator -->
     <div class="radaraltimeterButtons">
         <button class="btn btn-sm" ng-class="p.pilotSide ? 'btn-primary' : 'btn-default'" ng-click="flipSide()"

@@ -9,6 +9,7 @@
      circuit  x  6-50 %, y 28-72 %   (corners at 49.2 %)
      gauge    x 51-83 %, y 18-82 %   (corners at 45.3 %)
      buttons  y 82-89 %, x 21-79 %   (corners at 48.6 %)
+     papi     y 2.5-10.5 %, x 37-63 % (corners at 49.2 %), an overlay, on final only
    A wide panel (1024 x 600) uses the same blocks on a 100 % x 100 % page. */
 
 .radaraltimeter {
@@ -42,6 +43,18 @@
     display: flex; gap: 1.5cqmin; justify-content: center; align-items: center;
 }
 .radaraltimeterButtons .btn { font-size: 3.6cqmin; padding: 0.4cqmin 2cqmin; }
+.radaraltimeterPapi {
+    position: absolute;
+    left: 37%; top: 2.5%; width: 26%; height: 8%;
+    z-index: 2;
+}
+
+/* the synthetic PAPI (viewBox 0 0 130 40) */
+.radaraltimeterPapiBack { fill: #000000; fill-opacity: 0.8; stroke: #606060; stroke-width: 1; }
+.radaraltimeterPapiLight { stroke: #000000; stroke-width: 1; }
+.radaraltimeterPapiWhite { fill: #ffffff; }
+.radaraltimeterPapiRed { fill: #ff2020; }
+.radaraltimeterPapiText { fill: #a0a0a0; font-size: 8px; letter-spacing: 0.5px; }
 
 /* the circuit (viewBox -100..100) */
 .radaraltimeterBox { fill: none; stroke: #4a6a8a; stroke-width: 2; stroke-dasharray: 5 4; }
@@ -98,4 +111,6 @@
     .radaraltimeterGauge { left: 51%; top: 10%; width: 45%; height: 68%; }
     .radaraltimeterButtons { left: 20%; right: 20%; top: 79%; height: 9%; gap: 1.5cqh; }
     .radaraltimeterButtons .btn { font-size: 3.6cqh; padding: 0.5cqh 2.5cqh; }
+    /* below the head, between the circuit and the gauge's scale */
+    .radaraltimeterPapi { left: 41%; top: 10%; width: 18%; height: 9%; }
 }

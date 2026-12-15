@@ -54,6 +54,9 @@ var PATTERN_DEFAULT_ALT = 1000;   // ft above the field (L4)
 var PATTERN_DEFAULT_OFFSET = 0.7; // NM downwind from the runway (L4)
 var PATTERN_DEFAULT_OFFSET_ULM = 0.5; // ... at an ULM strip (ident IT-*)
 var PATTERN_PROFILE = 318;        // ft per NM: 3 degrees
+var PATTERN_PATH_DEG = 3;         // the approach path (and the PAPI's) unless patterns.json sets papi_deg
+var PATTERN_PATH_MIN_DEG = 2;     // a papi_deg outside these is ignored
+var PATTERN_PATH_MAX_DEG = 6;
 var PATTERN_LEG_HOLD = 5;         // s a new leg must last to be shown
 var PATTERN_LEARNED_MIN = 5;      // samples for a learned side to be a fact, not a hint
 var PATTERN_WIND_MIN = 4;         // kt: below this the wind does not pick the end
@@ -365,6 +368,23 @@ PatternEstimator.prototype = {
         if (l && l.own && patternNum(l.own.alt_aal_ft) !== null && (l.own.L + l.own.R) >= PATTERN_LEARNED_MIN)
             return l.own.alt_aal_ft;
         return PATTERN_DEFAULT_ALT;
+    },
+
+    // The approach path angle of one end: papi_deg of the end in patterns.json, else of
+    // the field, else 3 degrees. Used for the glide ramp and the plate's PAPI.
+    pathDeg: function (field, end) {
+        var p = this.patterns[field.ident];
+        var ok = function (v) {
+            return patternNum(v) !== null && v >= PATTERN_PATH_MIN_DEG && v <= PATTERN_PATH_MAX_DEG;
+        };
+        if (p && p.ends && end !== null) {
+            for (var k in p.ends)
+                if (p.ends[k] && Math.abs(patternAngleDiff(Number(k), end)) <= 15 && ok(p.ends[k].papi_deg))
+                    return p.ends[k].papi_deg;
+        }
+        if (p && ok(p.papi_deg))
+            return p.papi_deg;
+        return PATTERN_PATH_DEG;
     },
 
     learnedEnd: function (field, end) {
@@ -733,7 +753,9 @@ PatternEstimator.prototype = {
                 crossFrom: Math.sin(a) >= 0 ? "R" : "L" };
         }
         var p = this.patterns[field.ident];
-        // the 3 degree path to the threshold of the end in use: its height at this distance
+        // the approach path (3 degrees, or the field's papi_deg) to the threshold of the end
+        // in use: its height at this distance
+        var pathDeg = this.pathDeg(field, end.end);
         var thrNm = null;
         if (pos) {
             var past = pos.x + field.lengthNm / 2;       // > 0: past the threshold
@@ -750,7 +772,8 @@ PatternEstimator.prototype = {
             leg: locked ? this.legShown : null, legNow: leg,
             hAalFt: H, distNm: sc ? sc.d : patternDistanceNm(s.lat, s.lon, field.lat, field.lon),
             x: pos ? pos.x : null, y: pos ? pos.y : null, trk: s.trk, gs: s.gs,
-            thrNm: thrNm, glideFt: thrNm === null ? null : PATTERN_PROFILE * thrNm,
+            thrNm: thrNm, pathDeg: pathDeg,
+            glideFt: thrNm === null ? null : PATTERN_PROFILE * thrNm * Math.tan(pathDeg * Math.PI / 180) / Math.tan(PATTERN_PATH_DEG * Math.PI / 180),
             pilotEnd: end.source === "pilot", pilotSide: side.source === "pilot",
             wind: wind, candidates: cands.slice(0, 3), t: s.t
         };
@@ -761,5 +784,6 @@ if (typeof module !== "undefined")
     module.exports = {
         PatternEstimator: PatternEstimator, patternLegOf: patternLegOf, patternFrame: patternFrame,
         patternAngleDiff: patternAngleDiff, patternEnds: patternEnds, patternField: patternField,
-        PATTERN_W: PATTERN_W, PATTERN_TUNE: PATTERN_TUNE, PATTERN_PROFILE: PATTERN_PROFILE
+        PATTERN_W: PATTERN_W, PATTERN_TUNE: PATTERN_TUNE, PATTERN_PROFILE: PATTERN_PROFILE,
+        PATTERN_PATH_DEG: PATTERN_PATH_DEG
     };

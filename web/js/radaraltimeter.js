@@ -23,7 +23,8 @@
  *          the side in use with the current leg lit, own ship, traffic;
  *   right  the glide gauge: height above the field on a stretched scale, the
  *          3 degree path (magenta), the aircraft's height (moving pointer, RA or
- *          GPS), the deviation, the callout heights (next armed lit, called dim).
+ *          GPS), the deviation, the callout heights (next armed lit, called dim);
+ *   top    on final only, a synthetic PAPI (four lights) as an overlay, centred.
  * Three buttons, always working, the pilot's choice winning over the estimator:
  * LH/RH, the runway end, the field. The setup is its own page,
  * radaraltimetersetup.html, sharing radaraltimeterLink() below.
@@ -37,7 +38,7 @@
  * pattern estimator below runs from start-up on, fed by SituationUpdated and
  * TrafficUpdated, and keeps its history while the plate is closed.
  *
- * The geometry (radaraltimeterCircuit, radaraltimeterGauge) is pure and runs in
+ * The geometry (radaraltimeterCircuit, radaraltimeterGauge, radaraltimeterPapi) is pure and runs in
  * node: tests/js/test_plate.js.
  */
 
@@ -167,6 +168,39 @@ function radaraltimeterGauge(b, alive, e, heights) {
         }
     }
     return g;
+}
+
+/**
+ * The synthetic PAPI for the gauge `g` (radaraltimeterGauge) and the estimate `e`:
+ * four lights in a row, white above the path and red below, from the angle of
+ * the aircraft's height (the gauge's pointer: RA, else GPS) over its distance to
+ * the threshold of the end in use, the same path the ramp draws (e.pathDeg, 3
+ * degrees unless patterns.json sets papi_deg). The lights' settings, left to
+ * right, are the path -0.5, -0.17, +0.17, +0.5 degrees: 2 white 2 red on the path.
+ * Shown on FINAL and SHORT FINAL at a locked field with a height only, and not
+ * over the runway: null otherwise (no lights rather than stale ones).
+ * It is computed, not seen: the plate labels it SYNTH, never the field's PAPI.
+ */
+const RADARALTIMETER_PAPI = { steps: [-0.5, -0.17, 0.17, 0.5], minNm: 0.05, ftPerNm: 6076.12 };
+
+function radaraltimeterPapi(g, e) {
+    const P = RADARALTIMETER_PAPI;
+    if (!g || g.ptr === null || g.ptr === undefined || !isFinite(g.ptr.h)) {
+        return null;
+    }
+    if (!e || !e.field || !e.locked || (e.leg !== "FINAL" && e.leg !== "SHORT FINAL")) {
+        return null;
+    }
+    if (typeof e.thrNm !== "number" || !isFinite(e.thrNm) || e.thrNm < P.minNm) {
+        return null;
+    }
+    const path = (typeof e.pathDeg === "number" && isFinite(e.pathDeg)) ? e.pathDeg : 3;
+    const angle = Math.atan2(Math.max(0, g.ptr.h), e.thrNm * P.ftPerNm) * 180 / Math.PI;
+    const lights = P.steps.map(function (d, i) {
+        return { x: 29 + 24 * i, white: angle >= path + d };
+    });
+    return { angle: angle, pathDeg: path, whites: lights.filter(function (l) { return l.white; }).length,
+        lights: lights };
 }
 
 /**
@@ -412,6 +446,7 @@ function RadaraltimeterCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.p = {};
     $scope.c = null;
     $scope.g = radaraltimeterGauge({}, false, null);
+    $scope.papi = null;
     $scope.own = null;
     $scope.traffic = [];
     $scope.pilotField = null;
@@ -425,6 +460,7 @@ function RadaraltimeterCtrl($rootScope, $scope, $state, $http, $interval) {
 
     function drawGauge() {
         $scope.g = radaraltimeterGauge($scope.bridge, $scope.alive, $scope.p);
+        $scope.papi = radaraltimeterPapi($scope.g, $scope.p);
     }
 
     function draw() {
@@ -510,5 +546,6 @@ if (typeof angular !== "undefined") {
 
 if (typeof module !== "undefined") {
     module.exports = { radaraltimeterGauge: radaraltimeterGauge, radaraltimeterGaugeY: radaraltimeterGaugeY,
-        radaraltimeterCircuit: radaraltimeterCircuit, RADARALTIMETER_GAUGE: RADARALTIMETER_GAUGE };
+        radaraltimeterCircuit: radaraltimeterCircuit, RADARALTIMETER_GAUGE: RADARALTIMETER_GAUGE,
+        radaraltimeterPapi: radaraltimeterPapi, RADARALTIMETER_PAPI: RADARALTIMETER_PAPI };
 }
