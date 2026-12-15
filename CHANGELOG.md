@@ -12,6 +12,11 @@
   Before, the end flip only applied to a locked field and there was no side flip.
 - The settings moved to their own plate, `radaraltimetersetup`.
 - `tests/js/test_plate.js`: the gauge and circuit geometry.
+- A synthetic PAPI, an overlay centred at the top of the flight plate: four lights, white above
+  the path and red below, from the aircraft's height over its distance to the threshold. Shown
+  on FINAL and SHORT FINAL at a locked field with a height only, labelled `SYNTH PAPI`. The
+  path angle is 3° unless `papi_deg` in `patterns.json` sets the field's (or one end's); the
+  glide ramp follows the same angle (`estimate().pathDeg`).
 
 ## 0.1.0 (not released)
 

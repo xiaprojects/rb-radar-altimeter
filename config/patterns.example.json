@@ -6,9 +6,10 @@
       "pattern_alt_aal_ft": 800,
       "downwind_offset_nm": 0.5,
       "notes": "Avoid the village north of the field. Right hand for 12.",
+      "papi_deg": 3.0,
       "ends": {
         "300": { "side": "L", "preferred": true },
-        "120": { "side": "R" }
+        "120": { "side": "R", "papi_deg": 3.5 }
       }
     }
   }

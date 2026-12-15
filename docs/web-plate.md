@@ -15,6 +15,7 @@ One page, no tabs, two halves at 480 × 480 (every block inside the round panel'
 1024 × 600 alike:
 
 ```
+               ○ ○ ● ●  SYNTH PAPI 3.0°            on final only: the synthetic PAPI, an overlay
         IT-0392 30 · LH · 1,000 AAL                head: field, runway end, side, circuit height
    ┌──────────────────────┐   1000 ┬               (grey: the estimator's guess, not locked)
    │   ╭ ─ ─ ─ ─ ╮         │    500 ┼■ ◄ 552      ■ magenta: the 3° path at this distance
@@ -38,7 +39,7 @@ One page, no tabs, two halves at 480 × 480 (every block inside the round panel'
     SIM), else the GPS height above the field from the estimator, tagged GPS (white). Above
     1000 ft it stays at the top with `↑1275`;
   - the **ramp**: a magenta marker at 318 ft/NM × the distance to the threshold of the end in
-    use (the 3° path to the threshold). Bright on BASE, FINAL and SHORT FINAL, dim otherwise;
+    use (the 3° path to the threshold; the field's `papi_deg` when `patterns.json` sets one). Bright on BASE, FINAL and SHORT FINAL, dim otherwise;
   - the **deviation**, on BASE and FINAL only: a bar between pointer and ramp, green within
     ±50 ft ("ON PATH"), amber beyond ("+120 HIGH", "−80 LOW");
   - the **callout heights** as tick lines: the next armed (`raltarmed`) lit cyan, the lower
@@ -46,6 +47,19 @@ One page, no tabs, two halves at 480 × 480 (every block inside the round panel'
   - **badges**, only when something is not normal: NO DATA, STOPPED, SENSOR FAULT, NO SENSOR,
     OUT OF RANGE, NOT VALID, CALLOUTS OFF;
   - the distance to the threshold under the scale.
+- **The synthetic PAPI**, an overlay centred at the top (above the head at 480 × 480, below it
+  between the two halves at 1024 × 600): four lights like a PAPI, white above the path and red
+  below, white on the left. The angle is atan(height / distance to the threshold), the height
+  being the gauge's pointer (RA, else GPS), the threshold the one of the ramp; the lights are
+  set, left to right, at the path −0.5°, −0.17°, +0.17°, +0.5°: below 2.5° all red, 2.5–2.83°
+  one white, 2.83–3.17° two (on the path), 3.17–3.5° three, above 3.5° all white. The path is
+  3° unless `papi_deg` in `patterns.json` sets the field's ([pattern-estimator.md](pattern-estimator.md)).
+  - **Shown only** on FINAL and SHORT FINAL, at a locked field, with a height, more than
+    0.05 NM before the threshold: otherwise no lights at all, never stale ones.
+  - Labelled `SYNTH PAPI 3.0°`: it is computed from GPS and the radar altimeter, it is not the
+    field's PAPI, and the field may have none. Look outside.
+  - Tighter than the deviation: ±0.17° is ±18 ft at 1 NM, where ON PATH is ±50 ft. The aiming
+    point is the threshold, not the PAPI's own position down the runway.
 - **The buttons** always work, and the pilot's choice wins at once over the estimator, the
   patterns file and the default rule, for that field: **LH/RH** flips the side, **⇄ RWY** flips
   the runway end, **FIELD** cycles the candidate fields, then AUTO. A button lit blue is a
@@ -58,7 +72,7 @@ One page, no tabs, two halves at 480 × 480 (every block inside the round panel'
   `patternestimator.js` with a script tag (RB-01 auto-loads only `addons/js/<name>.js`), fetches
   `/settings/db.airfields.json`, `patterns.json` and `patterns.learned.json`, and listens to
   `SituationUpdated` and `TrafficUpdated`. Opening the plate shows a history, not a cold start.
-- The geometry (`radaraltimeterCircuit`, `radaraltimeterGauge`) is pure and tested in node:
+- The geometry (`radaraltimeterCircuit`, `radaraltimeterGauge`, `radaraltimeterPapi`) is pure and tested in node:
   `tests/js/test_plate.js`.
 
 ## The setup page `radaraltimetersetup`

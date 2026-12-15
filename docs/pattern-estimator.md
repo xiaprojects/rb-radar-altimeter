@@ -94,9 +94,10 @@ Installed by hand at `/opt/stratux/www/settings/patterns.json` (served as
       "pattern_alt_aal_ft": 800,
       "downwind_offset_nm": 0.5,
       "notes": "Avoid the village north of the field.",
+      "papi_deg": 3.0,
       "ends": {
         "300": { "side": "L", "preferred": true },
-        "120": { "side": "R" }
+        "120": { "side": "R", "papi_deg": 3.5 }
       }
     }
   }
@@ -105,7 +106,10 @@ Installed by hand at `/opt/stratux/www/settings/patterns.json` (served as
 
 The keys of `fields` are the `ident` of db.airfields.json. The keys of `ends` are landing
 headings in degrees, matched within 15°. Every key is optional. `notes` comes out in
-`estimate().notes`; the plate does not show it yet.
+`estimate().notes`; the plate does not show it yet. `papi_deg`, of the field or of one end
+(the end's wins), is the approach path angle: the field's real PAPI angle, from 2° to 6°
+(anything else is ignored), 3° by default. It comes out in `estimate().pathDeg` and sets the
+glide ramp and the plate's synthetic PAPI.
 
 ### `patterns.learned.json` (L2, L3)
 
@@ -137,7 +141,8 @@ logs carry little traffic in circuits. The learned file is useful once the aircr
 5 or more circuits at a field.
 
 `estimate()` also gives `thrNm`, the distance to the threshold of the end in use (0 past it),
-and `glideFt = 318 × thrNm`, the height of a 3° path to the threshold: the plate's glide ramp.
+`pathDeg` (3, or `papi_deg`), and `glideFt = 318 × thrNm × tan(pathDeg) / tan(3°)`, the height
+of that path to the threshold: the plate's glide ramp and the reference of its synthetic PAPI.
 
 ## 4. Which leg
 
