@@ -1,0 +1,101 @@
+/* rb-radar-altimeter plate. RB-01's js/main.js loads addons/<name>.css with
+   addons/<name>.html and addons/js/<name>.js, and keeps every addon's
+   stylesheet loaded on every page: every class starts with the plate's name.
+
+   One page, two halves: the circuit left, the glide gauge right.
+   The 480 x 480 panel is round: every block is placed so that its corners lie
+   inside the inscribed circle (centre 50 %, radius 50 %):
+     head     y 11-19 %, x 20-80 %   (corners at 49.2 % from the centre)
+     circuit  x  6-50 %, y 28-72 %   (corners at 49.2 %)
+     gauge    x 51-83 %, y 18-82 %   (corners at 45.3 %)
+     buttons  y 82-89 %, x 21-79 %   (corners at 48.6 %)
+   A wide panel (1024 x 600) uses the same blocks on a 100 % x 100 % page. */
+
+.radaraltimeter {
+    position: relative;
+    width: 100cqmin;
+    height: 100cqmin;
+    margin: 0 auto;
+    color: #e0e0e0;
+    font-size: 4cqmin;
+}
+
+.radaraltimeterHead {
+    position: absolute;
+    left: 20%; right: 20%; top: 11%; height: 8%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 5cqmin; font-weight: bold; white-space: nowrap;
+}
+.radaraltimeterHeadGuess { color: #a0a0a0; font-weight: normal; }   /* leading, not locked */
+
+.radaraltimeterCircuit {
+    position: absolute;
+    left: 6%; top: 28%; width: 44%; height: 44%;
+}
+.radaraltimeterGauge {
+    position: absolute;
+    left: 51%; top: 18%; width: 32%; height: 64%;
+}
+.radaraltimeterButtons {
+    position: absolute;
+    left: 21%; right: 21%; top: 82%; height: 7%;
+    display: flex; gap: 1.5cqmin; justify-content: center; align-items: center;
+}
+.radaraltimeterButtons .btn { font-size: 3.6cqmin; padding: 0.4cqmin 2cqmin; }
+
+/* the circuit (viewBox -100..100) */
+.radaraltimeterBox { fill: none; stroke: #4a6a8a; stroke-width: 2; stroke-dasharray: 5 4; }
+.radaraltimeterLeg { stroke: none; stroke-width: 4; stroke-linecap: round; }
+.radaraltimeterLegLit { stroke: #00e0ff; }
+.radaraltimeterRunway { fill: #d8d8d8; }
+.radaraltimeterThreshold { stroke: #000000; stroke-width: 1.5; }
+.radaraltimeterRwyNum { fill: #ffffff; font-size: 13px; font-weight: bold; }
+.radaraltimeterOwn { fill: #ffff00; stroke: #000000; stroke-width: 0.8; }
+.radaraltimeterOwnEdge { fill: none; stroke: #ffff00; stroke-width: 1.5; }   /* outside the drawing */
+.radaraltimeterTraffic { fill: #00ff60; }
+.radaraltimeterTrafficText { fill: #00ff60; font-size: 10px; }
+.radaraltimeterNorth { fill: #808080; font-size: 10px; }
+.radaraltimeterNorthBack { fill: #000000; }
+
+/* the glide gauge (viewBox 0 0 160 300) */
+.radaraltimeterScale { fill: #202020; stroke: #606060; stroke-width: 1; }
+.radaraltimeterGround { stroke: #a07040; stroke-width: 3; }
+.radaraltimeterTick { stroke: #808080; stroke-width: 1.5; }
+.radaraltimeterTickText { fill: #a0a0a0; font-size: 10px; font-variant-numeric: tabular-nums; }
+.radaraltimeterTickScale .radaraltimeterTick { stroke: #505050; }
+.radaraltimeterTickScale .radaraltimeterTickText { fill: #707070; font-size: 9px; }
+.radaraltimeterTickIdle .radaraltimeterTickText { fill: #c0c0c0; }
+.radaraltimeterTickArmed .radaraltimeterTick { stroke: #ffffff; }
+.radaraltimeterTickArmed .radaraltimeterTickText { fill: #ffffff; }
+.radaraltimeterTickNext .radaraltimeterTick { stroke: #00e0ff; stroke-width: 2.5; }
+.radaraltimeterTickNext .radaraltimeterTickText { fill: #00e0ff; font-weight: bold; font-size: 11px; }
+.radaraltimeterTickCalled .radaraltimeterTick { stroke: #404040; }
+.radaraltimeterTickCalled .radaraltimeterTickText { fill: #505050; }
+.radaraltimeterRamp { fill: #ff40ff; }
+.radaraltimeterRampDim { fill: #803080; }
+.radaraltimeterPointer { fill: #ffff00; stroke: #000000; stroke-width: 0.8; }
+.radaraltimeterPointerGps { fill: #ffffff; }
+.radaraltimeterPtrText { fill: #ffffff; font-size: 26px; font-weight: bold; font-variant-numeric: tabular-nums; }
+.radaraltimeterPtrTextLong { font-size: 21px; }   /* "↑1275" */
+.radaraltimeterPtrTag { fill: #a0a0a0; font-size: 8px; }
+.radaraltimeterDev { stroke-width: 3; }
+.radaraltimeterDevText { font-size: 9px; font-weight: bold; }
+.radaraltimeterGreen { stroke: #00d000; fill: #00d000; }
+.radaraltimeterAmber { stroke: #ffb000; fill: #ffb000; }
+.radaraltimeterThr { fill: #a0a0a0; font-size: 10px; }
+.radaraltimeterBadge { stroke: none; }
+.radaraltimeterBadgeText { fill: #000000; font-size: 9px; font-weight: bold; }
+.radaraltimeterBadgeRed { fill: #ff4040; }
+.radaraltimeterBadgeAmber { fill: #ffb000; }
+.radaraltimeterBadgeGrey { fill: #a0a0a0; }
+
+/* A wide panel: the same two halves on the whole page. */
+@media (min-aspect-ratio: 7/5) {
+    .radaraltimeter { width: 100cqw; height: 100cqh; font-size: 4cqh; }
+    .radaraltimeterHead { left: 10%; right: 10%; top: 1%; height: 8%; font-size: 5cqh; }
+    /* the bottom 10 % opens RB-01's menu bar on a tap: nothing to press there */
+    .radaraltimeterCircuit { left: 4%; top: 10%; width: 45%; height: 68%; }
+    .radaraltimeterGauge { left: 51%; top: 10%; width: 45%; height: 68%; }
+    .radaraltimeterButtons { left: 20%; right: 20%; top: 79%; height: 9%; gap: 1.5cqh; }
+    .radaraltimeterButtons .btn { font-size: 3.6cqh; padding: 0.5cqh 2.5cqh; }
+}

@@ -1,0 +1,102 @@
+{
+  "version": "1.0",
+  "bridge": {
+    "ws_url": "ws://127.0.0.1:8000/bridge/float/ws",
+    "rest_url": "http://127.0.0.1:8000/bridge/float",
+    "ws_reconnect_min_s": 0.5,
+    "ws_reconnect_max_s": 30.0,
+    "ws_grace_s": 5.0,
+    "http_timeout_s": 0.8
+  },
+  "rb01": {
+    "alert_url": "http://127.0.0.1:8000/alert",
+    "mapping_url": "http://127.0.0.1:8000/settings/alertsMapping.json",
+    "airfields_url": "http://127.0.0.1:8000/settings/db.airfields.json",
+    "situation_ws": "ws://127.0.0.1:8000/situation",
+    "status_ws": "ws://127.0.0.1:8000/status",
+    "alert_timeout_s": 0.3,
+    "mapping_poll_s": 60.0
+  },
+  "publish": {
+    "keepalive_s": 5.0,
+    "high_ft": 1000,
+    "low_ft": 200,
+    "deadband_ft": [
+      50,
+      10,
+      1
+    ],
+    "period_s": [
+      2.0,
+      0.5,
+      0.2
+    ],
+    "vs_deadband_fpm": 50
+  },
+  "sensor": {
+    "enabled": true,
+    "source": "gps_field",
+    "period_s": 0.05,
+    "stale_s": 0.5,
+    "vs_window_s": 2.0,
+    "radar": {
+      "driver": "line",
+      "device": "/dev/ttyUSB0",
+      "baud": 115200,
+      "unit": "m",
+      "regex": "",
+      "max_range_ft": 2500,
+      "min_range_ft": 1,
+      "offset_ft": 0.0
+    },
+    "gps_field": {
+      "max_distance_nm": 3.0,
+      "switch_margin_nm": 0.3,
+      "stale_s": 2.0
+    },
+    "gps_grid": {
+      "stale_s": 3.0
+    },
+    "sim": {
+      "profile": "circuits"
+    }
+  },
+  "validity": {
+    "max_bank_deg": 30,
+    "max_pitch_deg": 20
+  },
+  "callouts": {
+    "enabled": true,
+    "heights_ft": [
+      200,
+      100,
+      50,
+      40,
+      30,
+      20,
+      10
+    ],
+    "minimums_ft": 0,
+    "arm_above_ft": 300,
+    "arm_for_s": 2.0,
+    "rearm_margin_ft": 20,
+    "rearm_margin_pct": 20,
+    "min_sink_fpm": 100,
+    "min_ground_speed_kt": 35,
+    "valid_for_s": 0.5,
+    "landed_below_ft": 3,
+    "landed_for_s": 3.0,
+    "fail_after_s": 2.0,
+    "speech": "recorded",
+    "speech_by_height": {},
+    "tts_text": {
+      "200": "two hundred",
+      "100": "one hundred"
+    },
+    "fail_alert": true,
+    "max_per_s": 2
+  },
+  "log": {
+    "level": "INFO"
+  }
+}

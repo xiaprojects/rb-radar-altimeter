@@ -1,0 +1,29 @@
+<div ui-content-for="title">Radar altimeter setup</div>
+<!-- docs/web-plate.md, docs/RALT-IF-v1.0.md. The settings of the radar altimeter addon;
+     the flight page is radaraltimeter.html. -->
+<div class="radaraltimetersetup">
+    <div class="radaraltimetersetupTitle">RADAR ALTIMETER SETUP
+        <span class="radaraltimetersetupStatus" ng-class="statusClass()">{{statusText()}}</span></div>
+    <table class="radaraltimetersetupTable">
+        <tr><td>RADAR</td><td><button class="btn btn-sm" ng-class="bridge.raltenableactive ? 'btn-success' : 'btn-default'"
+            ng-click="toggle('raltenable', bridge.raltenableactive)" data-keypad="tap" data-keypad-name="RADAR" data-keypad-order="1">{{bridge.raltenableactive ? 'ON' : 'OFF'}}</button></td></tr>
+        <tr><td>CALLOUTS</td><td><button class="btn btn-sm" ng-class="bridge.raltcalloutsactive ? 'btn-success' : 'btn-default'"
+            ng-click="toggle('raltcallouts', bridge.raltcalloutsactive)" data-keypad="tap" data-keypad-name="CALLOUTS" data-keypad-order="2">{{bridge.raltcalloutsactive ? 'ON' : 'OFF'}}</button></td></tr>
+        <tr><td>SOURCE</td><td><button class="btn btn-sm btn-default" ng-click="nextSource()" ng-disabled="pending !== null"
+            data-keypad="tap" data-keypad-name="SOURCE" data-keypad-order="3">{{sourceName(bridge.raltsource)}} ▸</button></td></tr>
+        <tr><td>VOICE ON DISPLAY</td><td><button class="btn btn-sm" ng-class="voiceOn ? 'btn-success' : 'btn-default'"
+            ng-click="toggleVoice()" data-keypad="tap" data-keypad-name="VOICE" data-keypad-order="4">{{voiceOn ? 'ON' : 'OFF'}}</button></td></tr>
+        <tr><td>ZERO ON GROUND</td><td><button class="btn btn-sm btn-primary" ng-click="zero()" ng-disabled="pending !== null || inFlight()"
+            data-keypad="tap" data-keypad-name="ZERO" data-keypad-order="5">SET</button></td></tr>
+        <tr><td>TEST VOICE</td><td>
+            <button class="btn btn-sm btn-default" ng-click="nextTestHeight()" data-keypad="tap" data-keypad-name="TEST HEIGHT" data-keypad-order="6">{{testHeight}} ▸</button>
+            <button class="btn btn-sm btn-primary" ng-click="testCall()" ng-disabled="pending !== null || inFlight()"
+                data-keypad="tap" data-keypad-name="TEST" data-keypad-order="7">TEST</button></td></tr>
+    </table>
+    <div class="radaraltimetersetupResponse" ng-class="pending !== null ? '' : (last.ok ? 'radaraltimetersetupOk' : 'radaraltimetersetupError')">
+        {{pending !== null ? 'WAITING...' : (last.text || '')}}
+    </div>
+    <div class="radaraltimetersetupDim">{{sourceName(bridge.raltsource)}} · {{bridge.raltvalid ? 'valid' : 'not valid'}} · alive {{aliveAgo()}}</div>
+    <div class="radaraltimetersetupDim">offset {{(bridge.raltoffset || 0) / 10 | number:1}} ft · last call {{bridge.raltlast || '—'}}</div>
+    <div class="radaraltimetersetupDim">Advisory only. Never instead of the look outside.</div>
+</div>

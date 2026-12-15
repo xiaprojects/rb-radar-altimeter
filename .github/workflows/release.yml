@@ -1,0 +1,51 @@
+# Publish a release when a version tag is pushed: v0.1.0 for ota/rbradaraltimeter.version 0.1.0.
+# Runs the same checks as CI, then attaches the OTA package to a draft release
+# for a human to read and publish (docs/packaging.md, "Releasing a version").
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag matches the version file
+        run: |
+          v=$(cat ota/rbradaraltimeter.version)
+          [ "${GITHUB_REF_NAME}" = "v${v}" ] || {
+            echo "::error::tag ${GITHUB_REF_NAME} but ota/rbradaraltimeter.version is ${v}"; exit 1; }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-aiohttp python3-websockets
+
+      - name: Check
+        run: make -C python check PYTHON=/usr/bin/python3
+
+      - name: Build the OTA package
+        run: |
+          ota/build_release.sh dist
+          (cd dist && sha256sum *.tgz > SHA256SUMS)
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v=$(cat ota/rbradaraltimeter.version)
+          awk -v v="$v" '$0 ~ "^## "v"( |$)" {on=1; next} /^## / {on=0} on' CHANGELOG.md > dist/NOTES.md
+          [ -s dist/NOTES.md ] || { echo "::error::no '## ${v}' section in CHANGELOG.md"; exit 1; }
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/*.tgz dist/SHA256SUMS \
+            --draft --title "${GITHUB_REF_NAME}" --notes-file dist/NOTES.md

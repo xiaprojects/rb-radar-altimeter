@@ -1,0 +1,35 @@
+# RB-01 radar altimeter addon.
+# Installed by `make install` to /lib/systemd/system/rb-radar-altimeter-py.service
+
+[Unit]
+Description=RB-01 radar altimeter: height above ground and callouts
+Documentation=https://github.com/xiaprojects/rb-radar-altimeter
+After=network-online.target stratux.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -m rbradaraltimeter --config /boot/firmware/rb/rb-radar-altimeter.json
+WorkingDirectory=/opt/addons/rb-radar-altimeter
+Environment=PYTHONUNBUFFERED=1
+User=pi
+Restart=always
+RestartSec=5
+TimeoutStopSec=5
+
+# The radar source reads a serial port (sensor.radar.device, e.g. /dev/ttyUSB0):
+# the dialout group, and no PrivateDevices. The GPS sources only talk HTTP.
+SupplementaryGroups=dialout
+PrivateDevices=false
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

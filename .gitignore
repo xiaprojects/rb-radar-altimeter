@@ -1,0 +1,9 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+# OTA packages
+*.tgz
+dist/
+# learned from the builder's flight logs (tools/learn_patterns.py): data, not source
+/patterns.learned.json

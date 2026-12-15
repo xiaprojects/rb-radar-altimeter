@@ -1,0 +1,78 @@
+<div ui-content-for="title">Radar altimeter</div>
+<!-- docs/web-plate.md, docs/RALT-IF-v1.0.md. Advisory only: look outside.
+     One page: the circuit on the left, the glide gauge on the right. Setup is its own page,
+     radaraltimetersetup.html. -->
+<div class="radaraltimeter">
+
+    <div class="radaraltimeterHead" ng-class="{radaraltimeterHeadGuess: p.field && !p.locked}">
+        <span ng-if="p.field">{{p.field.icao}}<span ng-if="p.runwayEnd !== null"> {{runwayName(p.runwayEnd)}} · {{p.side === 'R' ? 'RH' : 'LH'}} · {{p.patternAltFt | number:0}} AAL</span></span>
+        <span ng-if="!p.field">NO FIELD</span>
+    </div>
+
+    <!-- the circuit, north up: runway, the circuit box on the side in use (the current leg lit),
+         the final, own ship and traffic -->
+    <svg class="radaraltimeterCircuit" viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid meet">
+        <g ng-if="c">
+            <g ng-attr-transform="translate({{c.ox}},{{c.oy}}) rotate({{c.rot}})">
+                <rect class="radaraltimeterBox" ng-attr-x="{{c.box.x}}" ng-attr-y="{{c.box.y}}"
+                    ng-attr-width="{{c.box.w}}" ng-attr-height="{{c.box.h}}" rx="9"></rect>
+                <line class="radaraltimeterBox" x1="0" ng-attr-y1="{{c.thr}}" x2="0" ng-attr-y2="{{c.finalEnd}}"></line>
+                <line ng-repeat="l in c.legs" class="radaraltimeterLeg" ng-class="{radaraltimeterLegLit: l.lit}"
+                    ng-attr-x1="{{l.x1}}" ng-attr-y1="{{l.y1}}" ng-attr-x2="{{l.x2}}" ng-attr-y2="{{l.y2}}"></line>
+                <rect class="radaraltimeterRunway" ng-attr-x="{{-c.rwyW / 2}}" ng-attr-y="{{-c.rwyHalf}}"
+                    ng-attr-width="{{c.rwyW}}" ng-attr-height="{{2 * c.rwyHalf}}"></rect>
+                <line class="radaraltimeterThreshold" ng-attr-x1="{{-c.rwyW / 2}}" ng-attr-y1="{{c.rwyHalf - 1.5}}"
+                    ng-attr-x2="{{c.rwyW / 2}}" ng-attr-y2="{{c.rwyHalf - 1.5}}"></line>
+            </g>
+            <text class="radaraltimeterRwyNum" ng-attr-x="{{c.num.x}}" ng-attr-y="{{c.num.y}}" text-anchor="middle"
+                dominant-baseline="central">{{runwayName(p.runwayEnd)}}</text>
+            <g ng-repeat="t in traffic" ng-attr-transform="translate({{t.sx}},{{t.sy}})">
+                <path class="radaraltimeterTraffic" d="M0,-4.5 L4.5,0 L0,4.5 L-4.5,0 Z"></path>
+                <text class="radaraltimeterTrafficText" x="6" y="3.5">{{t.rel}}</text>
+            </g>
+            <g ng-if="own" ng-attr-transform="translate({{own.sx}},{{own.sy}}) rotate({{own.rot}})">
+                <path class="radaraltimeterOwn" ng-class="{radaraltimeterOwnEdge: own.edge}" d="M0,-8 L6,7 L0,3.5 L-6,7 Z"></path>
+            </g>
+        </g>
+        <rect class="radaraltimeterNorthBack" x="-98" y="-98" width="20" height="16" rx="3"></rect>
+        <text class="radaraltimeterNorth" x="-95" y="-86">N↑</text>
+    </svg>
+
+    <!-- the glide gauge: height above the field on a stretched scale (10 ft steps visible at the
+         bottom), the 3 degree path (magenta), the aircraft (moving pointer), the callout heights -->
+    <svg class="radaraltimeterGauge" viewBox="0 0 160 300" preserveAspectRatio="xMidYMid meet">
+        <g ng-repeat="b in g.badges" ng-attr-transform="translate(80,{{9 + 15 * $index}})">
+            <rect class="radaraltimeterBadge" ng-class="b.cls" x="-46" y="-7" width="92" height="13" rx="3"></rect>
+            <text class="radaraltimeterBadgeText" x="0" y="3" text-anchor="middle">{{b.text}}</text>
+        </g>
+        <rect class="radaraltimeterScale" x="62" ng-attr-y="{{g.top}}" width="10" ng-attr-height="{{g.bottom - g.top}}"></rect>
+        <g ng-repeat="t in g.ticks" ng-class="t.cls">
+            <line class="radaraltimeterTick" ng-attr-x1="{{t.call ? 50 : 56}}" ng-attr-y1="{{t.y}}" x2="72" ng-attr-y2="{{t.y}}"></line>
+            <text class="radaraltimeterTickText" x="47" ng-attr-y="{{t.y + 3.5}}" text-anchor="end">{{t.label}}</text>
+        </g>
+        <line class="radaraltimeterGround" x1="40" ng-attr-y1="{{g.bottom}}" x2="80" ng-attr-y2="{{g.bottom}}"></line>
+        <g ng-if="g.ramp">
+            <rect class="radaraltimeterRamp" ng-class="{radaraltimeterRampDim: !g.ramp.active}" x="58" ng-attr-y="{{g.ramp.y - 2.5}}" width="18" height="5"></rect>
+        </g>
+        <line ng-if="g.dev" class="radaraltimeterDev" ng-class="g.dev.cls" x1="78" ng-attr-y1="{{g.dev.y1}}" x2="78" ng-attr-y2="{{g.dev.y2}}"></line>
+        <g ng-if="g.ptr" ng-attr-transform="translate(0,{{g.ptr.y}})">
+            <path class="radaraltimeterPointer" ng-class="{radaraltimeterPointerGps: g.ptr.gps}" d="M73,0 L85,-7 L85,7 Z"></path>
+            <g ng-attr-transform="translate(0,{{g.ptr.dy}})">
+                <text class="radaraltimeterPtrText" ng-class="{radaraltimeterPtrTextLong: !g.ptr.big}" x="87" y="9">{{g.ptr.text}}</text>
+                <text class="radaraltimeterPtrTag" x="89" y="20">{{g.ptr.tag}}</text>
+                <text ng-if="g.dev" class="radaraltimeterDevText" ng-class="g.dev.cls" x="89" y="31">{{g.dev.text}}</text>
+            </g>
+        </g>
+        <text ng-if="g.thr" class="radaraltimeterThr" x="80" y="296" text-anchor="middle">{{g.thr}}</text>
+    </svg>
+
+    <!-- the pilot decides: each button always works and wins over the estimator -->
+    <div class="radaraltimeterButtons">
+        <button class="btn btn-sm" ng-class="p.pilotSide ? 'btn-primary' : 'btn-default'" ng-click="flipSide()"
+            data-keypad="tap" data-keypad-name="LH/RH" data-keypad-order="1">{{p.side === 'R' ? 'RH' : 'LH'}}</button>
+        <button class="btn btn-sm" ng-class="p.pilotEnd ? 'btn-primary' : 'btn-default'" ng-click="flipEnd()"
+            data-keypad="tap" data-keypad-name="RWY" data-keypad-order="2">⇄ RWY</button>
+        <button class="btn btn-sm" ng-class="pilotField ? 'btn-primary' : 'btn-default'" ng-click="nextField()"
+            data-keypad="tap" data-keypad-name="FIELD" data-keypad-order="3">{{pilotField ? pilotField : 'FIELD AUTO'}}</button>
+    </div>
+</div>

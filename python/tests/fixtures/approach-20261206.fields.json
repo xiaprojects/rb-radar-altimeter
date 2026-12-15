@@ -1,0 +1,36 @@
+[
+{
+"type": "small_airport",
+"name": "Molinella Airfield",
+"gps_code": "IT-0315",
+"freq": "",
+"Lat": 43.122501,
+"Lon": 12.206919,
+"Ele": 240.8,
+"local_code": "PGMAC",
+"ident": "IT-0315",
+"iso_country": "IT",
+"length_ft": 1640,
+"width_ft": 66,
+"QFU": "22",
+"heading": 220,
+"surface": "grass"
+},
+{
+"type": "small_airport",
+"name": "Montemelino Airfield",
+"gps_code": "IT-0392",
+"freq": "",
+"Lat": 43.102464,
+"Lon": 12.254116,
+"Ele": 222.8,
+"local_code": "PGMAG",
+"ident": "IT-0392",
+"iso_country": "IT",
+"length_ft": 2231,
+"width_ft": 98,
+"QFU": "30",
+"heading": 300,
+"surface": "grass"
+}
+]

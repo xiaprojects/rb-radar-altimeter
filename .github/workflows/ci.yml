@@ -1,0 +1,59 @@
+# Test rb-radar-altimeter and build its OTA package.
+# Everything here runs without a Pi, a network, a sensor or the flight logs
+# (docs/testing.md): the replay of the logs is a local tool, see docs/validation.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-debian:
+    # The RB-01 way: Debian packages, no pip (AGENTS.md).
+    name: Python · system python3 + apt packages · node tests
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-aiohttp python3-websockets
+      - run: make check PYTHON=/usr/bin/python3
+
+  python-min:
+    # The oldest Python the addon supports.
+    name: Python · 3.11
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install aiohttp websockets
+      - run: make check
+
+  ota:
+    name: OTA package
+    needs: [python-debian]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: ota/build_release.sh dist
+      - name: List contents
+        run: for f in dist/*.tgz; do echo "== $f"; tar -tvzf "$f"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rbradaraltimeter-ota
+          path: dist/*.tgz
+          if-no-files-found: error

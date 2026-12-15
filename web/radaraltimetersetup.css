@@ -1,0 +1,32 @@
+/* rb-radar-altimeter setup page. Loaded on every page with every addon's
+   stylesheet: every class starts with the plate's name. Inside the round
+   480 panel: a centred block of 80 % width, starting at 12 %. */
+
+.radaraltimetersetup {
+    font-size: 4cqmin;
+    color: #e0e0e0;
+    text-align: center;
+    margin: 0 auto;
+    width: 76cqmin;
+    padding-top: 11cqmin;
+}
+.radaraltimetersetupTitle { font-size: 4cqmin; color: #a0a0a0; margin-bottom: 1cqmin; }
+.radaraltimetersetupStatus { padding: 0 1.5cqmin; border-radius: 0.3em; color: #000000; font-size: 3.2cqmin; }
+.radaraltimetersetupStatusRunning { background-color: #00c000; }
+.radaraltimetersetupStatusStopped { background-color: #a0a0a0; }
+.radaraltimetersetupStatusFault   { background-color: #ff4040; }
+.radaraltimetersetupStatusLost    { background-color: #ffc000; }
+.radaraltimetersetupTable { width: 100%; margin: 0; }
+.radaraltimetersetupTable td { border-top: 1px #505050 solid; padding: 0.6cqmin 1cqmin; text-align: left; }
+.radaraltimetersetupTable td:last-child { text-align: right; }
+.radaraltimetersetupTable .btn { font-size: 3.6cqmin; padding: 0.3cqmin 2cqmin; }
+.radaraltimetersetupResponse { min-height: 1.5em; padding: 0.5cqmin; }
+.radaraltimetersetupDim   { color: #909090; font-size: 3.2cqmin; }
+.radaraltimetersetupOk    { color: #00c000; }
+.radaraltimetersetupError { color: #ff4040; }
+
+@media (min-aspect-ratio: 7/5) {
+    .radaraltimetersetup { width: 70cqw; padding-top: 3cqh; font-size: 3.6cqh; }
+    .radaraltimetersetupTable .btn { font-size: 3.4cqh; }
+    .radaraltimetersetupDim { font-size: 3cqh; }
+}
