@@ -256,4 +256,24 @@ test("the 3 degree path height at the distance to the threshold", () => {
     const e = est.estimate();
     assert.ok(Math.abs(e.thrNm - (2.2 - 2400 / 6076.1 / 2)) < 0.02, `thrNm ${e.thrNm}`);
     assert.ok(Math.abs(e.glideFt - pe.PATTERN_PROFILE * e.thrNm) < 1e-9);
+    assert.equal(e.pathDeg, 3);
+});
+
+test("papi_deg in patterns.json: the end's, else the field's, else 3; out of range ignored", () => {
+    const est = estimator();
+    est.setPilotField("TEST");
+    est.setPilotEnd(300);
+    const [lat, lon] = at(-2.2, 0, 300);
+    est.observe(situation({ t: 10, lat, lon, alt: ELE_FT + 700, gs: 80, trk: 300 }));
+    const tan = d => Math.tan(d * Math.PI / 180);
+    est.setPatterns({ fields: { TEST: { papi_deg: 3.5 } } });
+    let e = est.estimate();
+    assert.equal(e.pathDeg, 3.5);
+    assert.ok(Math.abs(e.glideFt - pe.PATTERN_PROFILE * e.thrNm * tan(3.5) / tan(3)) < 1e-9);
+    est.setPatterns({ fields: { TEST: { papi_deg: 3.5, ends: { "300": { papi_deg: 4 } } } } });
+    assert.equal(est.estimate().pathDeg, 4);
+    est.setPatterns({ fields: { TEST: { papi_deg: 3.5, ends: { "120": { papi_deg: 4 } } } } });
+    assert.equal(est.estimate().pathDeg, 3.5, "the other end's angle is not this one's");
+    est.setPatterns({ fields: { TEST: { papi_deg: 30 } } });
+    assert.equal(est.estimate().pathDeg, 3, "30 degrees is a typo");
 });

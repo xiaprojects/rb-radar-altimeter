@@ -108,3 +108,45 @@ test("the pointer's text stays inside the gauge, above the badges and the thresh
     }
     assert.ok(G.top >= 48);
 });
+
+test("the synthetic PAPI: 2 white on the path, steps of the field's angle", () => {
+    const fin = { field: FIELD, locked: true, leg: "FINAL", thrNm: 1, pathDeg: 3 };
+    // height that gives `deg` at 1 NM from the threshold
+    const at = deg => Math.tan(deg * Math.PI / 180) * pl.RADARALTIMETER_PAPI.ftPerNm;
+    const papi = (h, e) => pl.radaraltimeterPapi(
+        pl.radaraltimeterGauge(Object.assign({}, RUNNING, { raltft: h }), true, e), e);
+    for (const [deg, whites] of [[2.0, 0], [2.6, 1], [3.0, 2], [3.3, 3], [4.0, 4]]) {
+        const p = papi(at(deg), fin);
+        assert.equal(p.whites, whites, `${deg}°: ${whites} white`);
+        assert.deepEqual(p.lights.map(l => l.white), [0, 1, 2, 3].map(i => i < whites), "white on the left");
+        assert.ok(Math.abs(p.angle - deg) < 1e-6);
+    }
+    // on the ramp's path (the gauge's ON PATH, 318 ft/NM): 2 white
+    assert.equal(papi(318, fin).whites, 2);
+    // a field's own angle moves the steps: 3.5° is on its path
+    const steep = Object.assign({}, fin, { pathDeg: 3.5 });
+    assert.equal(papi(at(3.5), steep).whites, 2);
+    assert.equal(papi(at(2.9), steep).whites, 0);
+    assert.equal(papi(at(3.0), steep).pathDeg, 3.5);
+    // SHORT FINAL too
+    assert.equal(papi(at(3.0), Object.assign({}, fin, { leg: "SHORT FINAL" })).whites, 2);
+});
+
+test("the synthetic PAPI: no lights rather than stale ones", () => {
+    const fin = { field: FIELD, locked: true, leg: "FINAL", thrNm: 1, pathDeg: 3 };
+    const g = pl.radaraltimeterGauge(RUNNING, true, fin);
+    assert.notEqual(pl.radaraltimeterPapi(g, fin), null);
+    assert.equal(pl.radaraltimeterPapi(g, Object.assign({}, fin, { locked: false })), null, "field not locked");
+    assert.equal(pl.radaraltimeterPapi(g, Object.assign({}, fin, { leg: "BASE" })), null, "not on final");
+    assert.equal(pl.radaraltimeterPapi(g, Object.assign({}, fin, { thrNm: 0 })), null, "over the runway");
+    assert.equal(pl.radaraltimeterPapi(g, Object.assign({}, fin, { thrNm: null })), null, "no runway end");
+    assert.equal(pl.radaraltimeterPapi(g, {}), null, "no field");
+    // no height: the daemon dead and no GPS height
+    const dead = pl.radaraltimeterGauge(RUNNING, false, {});
+    assert.equal(dead.ptr, null);
+    assert.equal(pl.radaraltimeterPapi(dead, fin), null, "no height");
+    // the addon's height invalid: the GPS height above the field drives it
+    const e = Object.assign({}, fin, { hAalFt: 318 });
+    const gps = pl.radaraltimeterGauge(Object.assign({}, RUNNING, { raltvalid: 0 }), true, e);
+    assert.equal(pl.radaraltimeterPapi(gps, e).whites, 2);
+});
