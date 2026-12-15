@@ -99,7 +99,8 @@ class DaemonTest(unittest.IsolatedAsyncioTestCase):
     async def test_publishes_and_answers(self):
         self.start()
         await self.wait_for("the first status", lambda: KEY_STATUS in self.mock.values)
-        self.assertEqual(self.mock.values[KEY_ALIVE], 1)
+        # 1, or 2 when the bridge link came up after the first post: link up forces a full post
+        self.assertGreaterEqual(self.mock.values[KEY_ALIVE], 1)
         await self.wait_for("the daemon's first read", lambda: self.mock.clients and self.mock.stats["gets"])
         self.assertEqual(await self.command(CMD_PING, 1234, 1), (RC_OK, 1234))
         await self.mock.set_values({KEY_ENABLE: 0})
