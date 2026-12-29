@@ -1,7 +1,7 @@
 # Validation on recorded flights
 
 Measured on 2026-12-15 with `tools/replay_sqlite.py` and `tools/replay_patterns.js` on the 35
-flight logs of I-RVDX in `roastbeef/test-data/` (one aircraft, central Italy, April to December
+flight logs of the test aircraft in `roastbeef/test-data/` (one aircraft, central Italy, April to December
 2026). Everything here is a measurement, reproducible with:
 
 ```bash

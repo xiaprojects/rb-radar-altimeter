@@ -26,7 +26,8 @@
  *          GPS), the deviation, the callout heights (next armed lit, called dim);
  *   top    on final only, a synthetic PAPI (four lights) as an overlay, centred.
  * Three buttons, always working, the pilot's choice winning over the estimator:
- * LH/RH, the runway end, the field. The setup is its own page,
+ * LH/RH, the runway end, the field. A fourth one, AP, sends RB-01's autopilot
+ * around the circuit to the runway end in use: base, final, threshold. The setup is its own page,
  * radaraltimetersetup.html, sharing radaraltimeterLink() below.
  *
  * The contract with the daemon is docs/RALT-IF-v1.0.md:
@@ -38,13 +39,14 @@
  * pattern estimator below runs from start-up on, fed by SituationUpdated and
  * TrafficUpdated, and keeps its history while the plate is closed.
  *
- * The geometry (radaraltimeterCircuit, radaraltimeterGauge, radaraltimeterPapi) is pure and runs in
+ * The geometry (radaraltimeterCircuit, radaraltimeterGauge, radaraltimeterPapi) and the autopilot
+ * target (radaraltimeterApPoints, radaraltimeterApOn, radaraltimeterApRefusal) are pure and run in
  * node: tests/js/test_plate.js.
  */
 
 // ---- the pattern estimator, one for the display, from start-up -------------------------
 var radaraltimeterPattern = (function () {
-    const g = { est: null };
+    const g = { est: null, sit: null, ap: null };      // ap: the route last sent to the autopilot, {label, points}
     function load(url, then) {
         fetch(url, { cache: "no-cache" }).then(function (r) {
             return r.ok ? r.json() : null;
@@ -61,6 +63,7 @@ var radaraltimeterPattern = (function () {
         load("/settings/patterns.json", function (json) { g.est.setPatterns(json); });             // L1
         load("/settings/patterns.learned.json", function (json) { g.est.setLearned(json); });     // L2 + L3
         addEventListener("SituationUpdated", function (event) {
+            g.sit = event.detail;
             g.est.observe(event.detail);
         });
         addEventListener("TrafficUpdated", function (event) {
@@ -294,6 +297,144 @@ function radaraltimeterCircuit(e) {
     return c;
 }
 
+// ---- the autopilot target: pure -------------------------------------------------------
+
+const RADARALTIMETER_AP = {
+    staleMs: 3000,      // RB-01 sends the autopilot status every second (hsi.js: stale after 3 s)
+    answerMs: 3500,     // the new target must be in the status by then
+    arrivalNm: 0.3,     // RB-01 leaves a waypoint for the next one within 500 m of it
+    linedUpNm: 0.35,    // off the extended centreline: on final
+    finalMinNm: 1.0, finalMaxNm: 2.5,
+    finalNmPerKt: 1.22 / 80,
+    match: 1e-5         // degrees: the status holds float32
+};
+
+function radaraltimeterRunwayName(end) {
+    if (end === null || end === undefined) {
+        return "";
+    }
+    const n = Math.round(end / 10) % 36;
+    return String(n === 0 ? 36 : n).padStart(2, "0");
+}
+
+/** The runway end in use, "LIRZ 01", or null without a field or an end. */
+function radaraltimeterApLabel(e) {
+    if (!e || !e.field || e.runwayEnd === null || e.runwayEnd === undefined) {
+        return null;
+    }
+    return e.field.icao + " " + radaraltimeterRunwayName(e.runwayEnd);
+}
+
+/**
+ * The circuit still to fly, as autopilot targets: the base point (where the downwind
+ * turns to base), the final point (where the base meets the extended centreline) and
+ * the threshold. On base the base point is left out, on final all but the threshold
+ * and, further out, the final point. Null without a runway end.
+ *
+ * The altitudes lie on one descent path of `angleDeg` to the threshold, so RB-01's VNAV
+ * joins them into one line. The final is long enough for that path to leave the circuit
+ * height abeam the threshold, (height / tan - offset) / 2, and longer for a fast
+ * aircraft, whose turns are wider (roastbeef docs/tech-debt/autopilot-terrain-agl.md).
+ * A field at 0 ft is one whose elevation is not known: no altitudes, RB-01 then gives
+ * no vertical guidance.
+ */
+function radaraltimeterApPoints(e, gsKt, angleDeg) {
+    const label = radaraltimeterApLabel(e);
+    if (label === null) {
+        return null;
+    }
+    const A = RADARALTIMETER_AP;
+    const f = e.field;
+    const h = e.runwayEnd * Math.PI / 180;
+    const half = f.lengthNm / 2;                     // no thresholds in db.airfields.json: half the length
+    const off = e.offsetNm || 0.7;
+    const s = e.side === "R" ? -1 : 1;
+    const ftPerNm = 6076.12 * Math.tan(angleDeg * Math.PI / 180);
+    const final = Math.max(A.finalMinNm, Math.min(A.finalMaxNm,
+        Math.max(((e.patternAltFt || 1000) / ftPerNm - off) / 2, A.finalNmPerKt * (gsKt || 0))));
+    function point(name, before, left, toFlyNm) {
+        const x = -half - before;                    // patternFrame's axes: along the landing, to its left
+        const eleFt = Math.round(f.eleFt);
+        return {
+            lat: f.lat + (x * Math.cos(h) + left * Math.sin(h)) / 60,
+            lon: f.lon + (x * Math.sin(h) - left * Math.cos(h)) / 60 / Math.cos(f.lat * Math.PI / 180),
+            eleFt: eleFt === 0 ? 0 : Math.round(f.eleFt + toFlyNm * ftPerNm),
+            cmt: "RWY " + label + name, x: x, y: left
+        };
+    }
+    const points = [point(" BASE", final, s * off, final + off), point(" FINAL", final, 0, final), point("", 0, 0, 0)];
+    if (typeof e.x !== "number" || typeof e.y !== "number") {
+        return points;
+    }
+    const near = function (p) { return Math.hypot(e.x - p.x, e.y - p.y) < A.arrivalNm; };
+    const rel = Math.abs(((e.trk - e.runwayEnd) % 360 + 540) % 360 - 180);
+    if (e.x < -half && Math.abs(e.y) < A.linedUpNm && rel < 30) {
+        points.shift();                              // lined up
+        if (e.x > points[0].x) {
+            points.shift();                          // inside the final point
+        }
+    } else if (e.leg === "BASE" || near(points[0])) {
+        points.shift();
+    }
+    if (points.length === 2 && near(points[0])) {
+        points.shift();
+    }
+    return points;
+}
+
+/**
+ * Which runway RB-01's autopilot is flying to, as its label, or null. `last` is
+ * window.autopilotLast, `sent` the route this display sent. The position is read
+ * from GPRMB, the solution in force: any of the route's points. Without `sent` (the page
+ * reloaded, another display engaged it) the waypoint's comment, "RWY LIRZ 01 BASE", tells.
+ */
+function radaraltimeterApOn(last, sent, now) {
+    if (!last || !last.status || now - last.at > RADARALTIMETER_AP.staleMs) {
+        return null;
+    }
+    const s = last.status;
+    if (s.Active !== true || s.External === true || !s.GPRMB || s.GPRMB.Status !== "A") {
+        return null;
+    }
+    function here(lat, lon) {
+        return Math.abs(lat - s.GPRMB.Lat) < RADARALTIMETER_AP.match && Math.abs(lon - s.GPRMB.Lon) < RADARALTIMETER_AP.match;
+    }
+    if (sent && sent.points.some(function (p) { return here(p.lat, p.lon); })) {
+        return sent.label;
+    }
+    const cmt = /^RWY (.+ \d\d)( BASE| FINAL)?$/.exec(s.To ? String(s.To.Cmt || "") : "");
+    return cmt !== null && here(s.To.Lat, s.To.Lon) ? cmt[1] : null;
+}
+
+/** Why the autopilot cannot fly `points` from situation `sit`; "" when it can. */
+function radaraltimeterApRefusal(points, sit, last, now) {
+    if (points === null) {
+        return "NO RUNWAY";
+    }
+    if (!sit || !(sit.GPSFixQuality > 0)) {
+        return "NO GPS";
+    }
+    if (!last || !last.status || now - last.at > RADARALTIMETER_AP.staleMs) {
+        return "NOT ENABLED";           // RB-01 sends no status while Autopilot_Enabled is off
+    }
+    return last.status.External === true ? "EXTERNAL NAV" : "";
+}
+
+/** The route for POST /autopilot: from here (past) over `points`, the first the target. Ele is int32, feet. */
+function radaraltimeterApRoute(points, sit) {
+    return [
+        { Lat: sit.GPSLatitude, Lon: sit.GPSLongitude, Ele: Math.round(sit.GPSAltitudeMSL || 0), Status: 2, Cmt: "Current Position" }
+    ].concat(points.map(function (p, i) {
+        return { Lat: p.lat, Lon: p.lon, Ele: p.eleFt, Status: i === 0 ? 1 : 0, Cmt: p.cmt };
+    }));
+}
+
+/** RB-01's descent angle, aircraft.json glide.descentAngleDeg: 1 to 9 degrees, else 3 (main/autopilot.go). */
+function radaraltimeterApAngle(aircraft) {
+    const deg = aircraft && aircraft.glide ? aircraft.glide.descentAngleDeg : null;
+    return typeof deg === "number" && deg >= 1 && deg <= 9 ? deg : 3;
+}
+
 // ---- the bridge, shared by radaraltimeter and radaraltimetersetup -----------------------
 
 /**
@@ -450,6 +591,9 @@ function RadaraltimeterCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.own = null;
     $scope.traffic = [];
     $scope.pilotField = null;
+    $scope.ap = { on: null, text: "AP OFF", cls: "btn-default" };
+    let apWaitUntil = 0;            // a target was sent: in force by then, or NO ANSWER
+    let apNote = "", apNoteUntil = 0;
 
     $scope.keypadFocus = new KeypadFocus($scope, $state, name);
 
@@ -484,6 +628,87 @@ function RadaraltimeterCtrl($rootScope, $scope, $state, $http, $interval) {
             });
         }
         drawGauge();
+        drawAp();
+    }
+
+    // The autopilot button shows the target in force in RB-01, not what was sent
+    function drawAp() {
+        const now = Date.now();
+        const on = radaraltimeterApOn(window.autopilotLast, radaraltimeterPattern.ap, now);
+        const sent = radaraltimeterPattern.ap;
+        if (apWaitUntil > 0 && on !== null && on === sent.label) {
+            apWaitUntil = 0;
+        } else if (apWaitUntil > 0 && now > apWaitUntil) {
+            apWaitUntil = 0;
+            apSay("NO ANSWER");
+        }
+        const shown = radaraltimeterApLabel($scope.p);
+        const ap = { on: on, text: "AP OFF", cls: "btn-default" };
+        if (now < apNoteUntil) {
+            ap.text = "AP " + apNote;
+            ap.cls = "btn-warning";
+        } else if (apWaitUntil > 0) {
+            ap.text = "AP …";
+        } else if (on !== null) {
+            ap.text = "AP " + on;
+            // amber: the plate shows another runway than the one being flown to
+            ap.cls = shown === on ? "btn-success" : "btn-warning";
+        }
+        $scope.ap = ap;
+    }
+
+    function apSay(text) {
+        apNote = text;
+        apNoteUntil = Date.now() + 4000;
+    }
+
+    // Around the circuit to the runway shown: it replaces RB-01's route
+    function apSend() {
+        const now = Date.now();
+        const sit = radaraltimeterPattern.sit;
+        const points = radaraltimeterApPoints($scope.p, $scope.p.gs, radaraltimeterApAngle(window.aircraftData));
+        const no = radaraltimeterApRefusal(points, sit, window.autopilotLast, now);
+        if (no !== "") {
+            apSay(no);
+            drawAp();
+            return;
+        }
+        const active = window.autopilotLast.status.Active === true;
+        radaraltimeterPattern.ap = { label: radaraltimeterApLabel($scope.p), points: points };
+        apWaitUntil = now + RADARALTIMETER_AP.answerMs;
+        apNoteUntil = 0;
+        $http.post("/autopilot", JSON.stringify(radaraltimeterApRoute(points, sit))).then(function () {
+            return active ? null : $http.put("/autopilot", "");      // already engaged: no second announcement
+        }).then(function () { }, function () {
+            apWaitUntil = 0;
+            apSay("NO ANSWER");
+        });
+        drawAp();
+    }
+
+    $scope.toggleAp = function () {
+        if (apWaitUntil > 0) {
+            return;
+        }
+        if (radaraltimeterApOn(window.autopilotLast, radaraltimeterPattern.ap, Date.now()) === null) {
+            apSend();
+            return;
+        }
+        $http.delete("/autopilot").then(function () { }, function () {
+            apSay("NO ANSWER");
+        });
+    };
+
+    // The pilot chose another runway, side or field while engaged: the route follows.
+    // The estimator alone never moves it.
+    function apKey() {
+        return radaraltimeterApLabel($scope.p) + " " + $scope.p.side;
+    }
+    function apFollow(before) {
+        const engaged = apWaitUntil > 0 || $scope.ap.on !== null;
+        if (engaged && radaraltimeterApLabel($scope.p) !== null && apKey() !== before) {
+            apSend();
+        }
     }
 
     const link = radaraltimeterLink($scope, $http, $state, controllerName, drawGauge);
@@ -493,28 +718,26 @@ function RadaraltimeterCtrl($rootScope, $scope, $state, $http, $interval) {
         draw();
     }, 1000);
 
-    $scope.runwayName = function (end) {
-        if (end === null || end === undefined) {
-            return "";
-        }
-        const n = Math.round(end / 10) % 36;
-        return String(n === 0 ? 36 : n).padStart(2, "0");
-    };
+    $scope.runwayName = radaraltimeterRunwayName;
 
     // The pilot decides: each tap wins at once over the estimator, the file and the
     // default rule, for this field, and redraws now.
     $scope.flipSide = function () {
         const est = radaraltimeterPattern.est;
         if (est !== null) {
+            const before = apKey();
             est.flipSide();
             draw();
+            apFollow(before);
         }
     };
     $scope.flipEnd = function () {
         const est = radaraltimeterPattern.est;
         if (est !== null) {
+            const before = apKey();
             est.flipEnd();
             draw();
+            apFollow(before);
         }
     };
     $scope.nextField = function () {
@@ -524,8 +747,10 @@ function RadaraltimeterCtrl($rootScope, $scope, $state, $http, $interval) {
         }
         const c = ($scope.p.candidates || []).map(function (x) { return x.ident; });
         const i = est.pilotField === null ? -1 : c.indexOf(est.pilotField);
+        const before = apKey();
         est.setPilotField(i + 1 < c.length ? c[i + 1] : null);
         draw();
+        apFollow(before);
     };
 
     $state.get(name).onEnter = function () { };
@@ -547,5 +772,7 @@ if (typeof angular !== "undefined") {
 if (typeof module !== "undefined") {
     module.exports = { radaraltimeterGauge: radaraltimeterGauge, radaraltimeterGaugeY: radaraltimeterGaugeY,
         radaraltimeterCircuit: radaraltimeterCircuit, RADARALTIMETER_GAUGE: RADARALTIMETER_GAUGE,
-        radaraltimeterPapi: radaraltimeterPapi, RADARALTIMETER_PAPI: RADARALTIMETER_PAPI };
+        radaraltimeterPapi: radaraltimeterPapi, RADARALTIMETER_PAPI: RADARALTIMETER_PAPI,
+        radaraltimeterApPoints: radaraltimeterApPoints, radaraltimeterApAngle: radaraltimeterApAngle, radaraltimeterApOn: radaraltimeterApOn,
+        radaraltimeterApRefusal: radaraltimeterApRefusal, radaraltimeterApRoute: radaraltimeterApRoute };
 }

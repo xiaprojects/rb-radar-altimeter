@@ -76,6 +76,12 @@
         <text class="radaraltimeterPapiText" x="65" y="35" text-anchor="middle">SYNTH PAPI {{papi.pathDeg | number:1}}°</text>
     </svg>
 
+    <!-- the autopilot, around the circuit to the runway shown, down to the threshold: off until tapped -->
+    <div class="radaraltimeterAp">
+        <button class="btn btn-sm" ng-class="ap.cls" ng-click="toggleAp()"
+            data-keypad="tap" data-keypad-name="AP" data-keypad-order="4">{{ap.text}}</button>
+    </div>
+
     <!-- the pilot decides: each button always works and wins over the estimator -->
     <div class="radaraltimeterButtons">
         <button class="btn btn-sm" ng-class="p.pilotSide ? 'btn-primary' : 'btn-default'" ng-click="flipSide()"

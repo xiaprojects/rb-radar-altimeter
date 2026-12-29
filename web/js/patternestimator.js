@@ -41,7 +41,7 @@
     and traffic with observeTraffic(), and draws estimate(). Runs in node:
     tools/replay_patterns.js, tests/js/test_patternestimator.js.
 
-    The weights and thresholds below were tuned on 35 recorded I-RVDX flights
+    The weights and thresholds below were tuned on 35 recorded test aircraft flights
     (docs/validation.md); change them with the replay, never by guessing.
 */
 

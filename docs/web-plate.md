@@ -24,6 +24,7 @@ One page, no tabs, two halves at 480 × 480 (every block inside the round panel'
    │                 ╲ ➤    │     50 ┼              callout heights: next armed lit,
    │     north up        │     10 ┼              armed white, called dim
    └──────────────────────┘      ▔▔▔ THR 1.6 NM
+         [ AP LIRZ 01 ]
          [ LH ]  [ ⇄ RWY ]  [ FIELD AUTO ]
 ```
 
@@ -65,6 +66,33 @@ One page, no tabs, two halves at 480 × 480 (every block inside the round panel'
   the runway end, **FIELD** cycles the candidate fields, then AUTO. A button lit blue is a
   pilot's choice in force; a second tap gives it back to the estimator. The end and side choices
   stay until the pilot changes them or another field is locked. Each button is a knob stop.
+- **AP** sends RB-01's autopilot around the circuit to the runway shown. Off until tapped;
+  a second tap disengages (`DELETE /autopilot`).
+  - A tap posts a route from here over three points (`POST`, then `PUT /autopilot`): the **base**
+    point, where the downwind turns to base; the **final** point, where the base meets the
+    extended centreline; the **threshold**. It **replaces the route in RB-01**.
+  - Only the part still to fly is sent: on base, the final point and the threshold; lined up
+    inside the final point, the threshold alone; from anywhere else, all three.
+  - The points carry the altitudes of one 3° path to the threshold (RB-01's
+    `glide.descentAngleDeg`). The final is long enough to start down abeam the threshold: 1.22 NM
+    for a 1000 ft circuit 0.7 NM wide, longer above 80 kt, 2.5 NM at most.
+  - The threshold is half the runway length before the field's reference point: `db.airfields.json`
+    has no surveyed thresholds. It is the point the ramp and the PAPI use.
+  - While engaged, LH/RH, ⇄ RWY and FIELD send the new circuit. The estimator alone never does: when the
+    plate shows another runway than the one being flown to, the button is amber.
+  - It shows the target in force in RB-01 (the autopilot status, every second), green, not what
+    was sent. It goes off when the threshold is abeam, when another route
+    replaces it, or when the status is older than 3 s. For the next circuit, tap again.
+  - It refuses, and says why: `NO RUNWAY`, `NO GPS`, `NOT ENABLED` (RB-01's `Autopilot_Enabled`
+    is off), `EXTERNAL NAV` (an EFB is steering). `NO ANSWER`: sent,
+    not in the status after 3.5 s.
+  - **Lateral and vertical, down to 0 ft on the threshold**, and RB-01 sends both to a connected
+    G5 or autopilot. **No terrain or obstacle protection**, on the final either. The first leg
+    is straight from where the aircraft is: engage on the downwind. The heights are GPS heights
+    and the threshold is computed: near the ground, look outside.
+  - A field whose elevation is 0 in the list has none: no vertical guidance there.
+  - RB-01 turns 500 m before each point, so the corners are cut. With a fast aircraft or a
+    tailwind on base, expect to be lined up late (simulated: 0.26 NM out at 100 kt with 15 kt).
 - **Wide panel (1024 × 600)**: the same blocks on the whole page; nothing to press in the bottom
   10 %, where a tap opens RB-01's menu bar.
 - **The pattern estimator runs from start-up**, not only while the plate is open: RB-01 loads
@@ -198,7 +226,8 @@ The reference is `roastbeef/web/RB-01/js/keypadfocus.js` and
 roastbeef checkout with this repository's `web/` laid over `RB-01/addons/`. Run the daemon
 against it (`--source sim --profile circuits` moves the height), open
 `http://127.0.0.1:8080/RB-01/`, edit, reload ([testing.md](testing.md)). The mock's
-`/situation` is a parked aircraft, so the circuit shows the field it is parked on.
+`/situation` is a parked aircraft, so the circuit shows the field it is parked on. It answers
+`/autopilot` too, enough for the AP button.
 
 Screenshots in the real HMI (stratuxrun, a replayed Montemelino approach, the daemon on
 gps_field) at 480 × 480 and 1024 × 600 were checked on 2026-12-15. The script lives outside both

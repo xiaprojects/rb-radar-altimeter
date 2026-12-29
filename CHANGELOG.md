@@ -12,6 +12,11 @@
   Before, the end flip only applied to a locked field and there was no side flip.
 - The settings moved to their own plate, `radaraltimetersetup`.
 - `tests/js/test_plate.js`: the gauge and circuit geometry.
+- An AP button on the flight plate: RB-01's autopilot around the circuit to the runway shown
+  (base, final, threshold) on a 3° path down to the threshold, over `/autopilot`. Off until
+  tapped; it follows LH/RH, ⇄ RWY and FIELD while engaged, never the estimator alone, and shows
+  the runway in force. No terrain protection. `mock_bridge.py` answers
+  `/autopilot`.
 - A synthetic PAPI, an overlay centred at the top of the flight plate: four lights, white above
   the path and red below, from the aircraft's height over its distance to the threshold. Shown
   on FINAL and SHORT FINAL at a locked field with a height only, labelled `SYNTH PAPI`. The

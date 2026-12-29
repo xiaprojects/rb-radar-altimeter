@@ -136,6 +136,9 @@ class MockBridge:
         self.alerts: list[dict] = []          # every accepted POST /alert, with "t" (time.monotonic)
         self.situation = dict(PARKED)
         self.status = {"Terrain_AglFt": 0, "Terrain_AglValid": False}
+        self.route: list[dict] = []           # /autopilot, main/autopilot.go
+        self.ap_active = False
+        self.ap_to = {"Lat": 0, "Lon": 0, "Ele": 0, "Status": 0, "Cmt": ""}
         self.values: dict[str, float] = {}
         self.clients: set[web.WebSocketResponse] = set()
         self.verbose = verbose
@@ -246,6 +249,49 @@ class MockBridge:
             return {**self.situation, "GPSLastFixSinceMidnightUTC": round(time.time() % 86400, 2)}
         return await self._push(request, frame, 0.1)
 
+    async def handle_autopilot(self, request: web.Request) -> web.StreamResponse:
+        """As handleAutopilotRest: POST replaces the route (Ele is an int32), PUT engages,
+        DELETE disengages and keeps the route, the WebSocket sends the status every second."""
+        if request.headers.get("Upgrade", "").lower() == "websocket":
+            return await self._push(request, self.autopilot_step, 1.0)
+        if request.method == "POST":
+            route = await request.json()
+            if all(isinstance(w.get("Ele", 0), int) for w in route):
+                self.route = route
+            else:
+                log.warning("POST /autopilot dropped: Ele is not an integer")
+            return web.json_response([])
+        if request.method == "PUT":
+            self.ap_active = self.ap_active or len(self.route) > 0
+        elif request.method == "DELETE":
+            self.ap_active = False
+        return web.json_response(self.route)
+
+    def autopilot_step(self) -> dict:
+        """The TARGET of the route while engaged. Within 500 m the next one follows; the last is
+        flown to until it is abeam, Status V after."""
+        rmb = {"Status": "V", "Steer": "L", "Lat": 0, "Lon": 0, "Distance": 0}
+        at = next((i for i, w in enumerate(self.route) if w.get("Status") == 1), None) if self.ap_active else None
+        target = None if at is None else self.route[at]
+        if target is not None:
+            sit = self.situation
+            north = (target["Lat"] - sit["GPSLatitude"]) * 60
+            east = (target["Lon"] - sit["GPSLongitude"]) * 60 * math.cos(math.radians(target["Lat"]))
+            self.ap_to = target
+            rmb.update(Status="A", Lat=f32_json(target["Lat"]), Lon=f32_json(target["Lon"]),
+                       Distance=math.hypot(north, east))
+            leg_n, leg_e = 0.0, 0.0
+            if at > 0:
+                prev = self.route[at - 1]
+                leg_n = target["Lat"] - prev["Lat"]
+                leg_e = (target["Lon"] - prev["Lon"]) * math.cos(math.radians(target["Lat"]))
+            last = at + 1 == len(self.route)
+            if rmb["Distance"] * 1852 < 500 and (not last or north * leg_n + east * leg_e <= 0):
+                target["Status"] = 2
+                if not last:
+                    self.route[at + 1]["Status"] = 1
+        return {"Active": self.ap_active, "External": False, "To": self.ap_to, "GPRMB": rmb}
+
     async def handle_status(self, request: web.Request) -> web.WebSocketResponse:
         return await self._push(request, lambda: self.status, 1.0)
 
@@ -308,6 +354,7 @@ class MockBridge:
         app.router.add_get("/settings/db.airfields.json", self.handle_airfields)
         app.router.add_get("/situation", self.handle_situation)
         app.router.add_get("/status", self.handle_status)
+        app.router.add_route("*", "/autopilot", self.handle_autopilot)
         if self.hmi:
             app.router.add_get("/addons", self.handle_addons)
             app.router.add_route("*", "/{tail:.*}", self.handle_other)

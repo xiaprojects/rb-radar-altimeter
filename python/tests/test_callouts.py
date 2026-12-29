@@ -116,7 +116,7 @@ class ProfileTest(unittest.TestCase):
 
 
 class RecordedTest(unittest.TestCase):
-    """Real I-RVDX flights from roastbeef/test-data, at the logged 1 Hz."""
+    """Real test aircraft flights from roastbeef/test-data, at the logged 1 Hz."""
 
     def test_aerobatics_at_400_to_3400_ft_over_a_field(self):
         """20261121104724: loops and rolls over Delfina, 9 min, inside gps_field's 3 NM."""

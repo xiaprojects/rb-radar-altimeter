@@ -150,3 +150,98 @@ test("the synthetic PAPI: no lights rather than stale ones", () => {
     const gps = pl.radaraltimeterGauge(Object.assign({}, RUNNING, { raltvalid: 0 }), true, e);
     assert.equal(pl.radaraltimeterPapi(gps, e).whites, 2);
 });
+
+// ---- the autopilot target ---------------------------------------------------------------
+const pe = require(path.join(__dirname, "..", "..", "web", "js", "patternestimator.js"));
+const LIRZ = pe.patternField({ ident: "LIRZ", icao_code: "LIRZ", Lat: 43.095901, Lon: 12.5132, Ele: 212.4,
+    heading: 14, length_ft: 7215 });
+const FLYING = { GPSFixQuality: 1, GPSLatitude: 43.0, GPSLongitude: 12.4, GPSAltitudeMSL: 1700.4 };
+
+const K = 6076.12 * Math.tan(3 * Math.PI / 180);       // ft per NM on 3 degrees
+const est = o => Object.assign({ field: LIRZ, runwayEnd: 14, side: "L", offsetNm: 0.7, patternAltFt: 1000 }, o);
+
+test("the circuit: base, final and threshold, for either end and side", () => {
+    for (const end of [14, 194]) {
+        for (const [side, s] of [["L", 1], ["R", -1]]) {
+            const p = pl.radaraltimeterApPoints(est({ runwayEnd: end, side: side }), 60, 3);
+            const at = p.map(w => pe.patternFrame(w.lat, w.lon, LIRZ, end));
+            const thr = -LIRZ.lengthNm / 2, d = (1000 / K - 0.7) / 2;
+            [[thr - d, s * 0.7], [thr - d, 0], [thr, 0]].forEach((want, i) => {
+                assert.ok(Math.hypot(at[i].x - want[0], at[i].y - want[1]) < 2e-3, `${end} ${side} point ${i}`);
+            });
+        }
+    }
+    assert.deepEqual(pl.radaraltimeterApPoints(est(), 60, 3).map(w => w.cmt),
+        ["RWY LIRZ 01 BASE", "RWY LIRZ 01 FINAL", "RWY LIRZ 01"]);
+    assert.equal(pl.radaraltimeterApPoints({}, 60, 3), null);
+    assert.equal(pl.radaraltimeterApPoints(est({ runwayEnd: null }), 60, 3), null);
+});
+
+test("the circuit's altitudes: one 3 degree line that ends on the threshold", () => {
+    const p = pl.radaraltimeterApPoints(est(), 60, 3);
+    assert.equal(p[2].eleFt, 697);
+    const d = (1000 / K - 0.7) / 2;
+    assert.ok(Math.abs(p[1].eleFt - 697 - d * K) < 1.5 && Math.abs(p[0].eleFt - 697 - (d + 0.7) * K) < 1.5);
+    // the descent starts abeam the threshold: 1000 ft with the final flown twice plus the base left
+    assert.ok(Math.abs((2 * d + 0.7) * K - 1000) < 1e-6);
+    // a fast aircraft gets a longer final, within limits
+    const far = kt => { const q = pl.radaraltimeterApPoints(est(), kt, 3); return (q[1].eleFt - 697) / K; };
+    assert.ok(Math.abs(far(120) - 1.83) < 0.01 && Math.abs(far(300) - 2.5) < 0.01);
+    // an unknown elevation (0) gives no altitudes at all
+    const none = Object.assign({}, LIRZ, { eleFt: 0 });
+    assert.deepEqual(pl.radaraltimeterApPoints(est({ field: none }), 60, 3).map(w => w.eleFt), [0, 0, 0]);
+});
+
+test("only the part of the circuit still to fly", () => {
+    const thr = -LIRZ.lengthNm / 2;
+    const left = o => pl.radaraltimeterApPoints(est(o), 80, 3).map(w => w.cmt.slice(11).trim());
+    assert.deepEqual(left({ x: 0, y: 0.7, trk: 194, leg: "DOWNWIND" }), ["BASE", "FINAL", ""]);
+    assert.deepEqual(left({ x: thr - 1.2, y: 0.65, trk: 160, leg: "DOWNWIND" }), ["FINAL", ""], "at the base point");
+    assert.deepEqual(left({ x: thr - 1.2, y: 0.5, trk: 104, leg: "BASE" }), ["FINAL", ""]);
+    assert.deepEqual(left({ x: thr - 1.2, y: 0.2, trk: 104, leg: "BASE" }), [""], "at the final point");
+    assert.deepEqual(left({ x: thr - 5, y: 0.1, trk: 14, leg: "FINAL" }), ["FINAL", ""], "a long final");
+    assert.deepEqual(left({ x: thr - 0.8, y: 0, trk: 14, leg: "FINAL" }), [""]);
+    assert.deepEqual(left({ x: 0.5, y: 0, trk: 14, leg: "UPWIND" }), ["BASE", "FINAL", ""], "a touch-and-go: all of it");
+});
+
+test("the route: from here, past, then the points, the first the target, integer feet", () => {
+    const r = pl.radaraltimeterApRoute(pl.radaraltimeterApPoints(est(), 60, 3), FLYING);
+    assert.deepEqual(r.map(w => w.Status), [2, 1, 0, 0]);
+    assert.ok(r.every(w => Number.isInteger(w.Ele)), "Waypoint.Ele is an int32: RB-01 drops the route otherwise");
+});
+
+test("RB-01's descent angle, with its range and default", () => {
+    assert.equal(pl.radaraltimeterApAngle({ glide: { descentAngleDeg: 4 } }), 4);
+    for (const a of [undefined, {}, { glide: { descentAngleDeg: 45 } }, { glide: { descentAngleDeg: "4" } }]) {
+        assert.equal(pl.radaraltimeterApAngle(a), 3);
+    }
+});
+
+test("the autopilot button shows the runway in force, on each leg", () => {
+    const points = pl.radaraltimeterApPoints(est(), 60, 3);
+    const sent = { label: "LIRZ 01", points: points };
+    const st = (p, o, rmb) => ({ at: 1000, status: Object.assign({ Active: true, External: false,
+        To: { Lat: Math.fround(p.lat), Lon: Math.fround(p.lon), Cmt: p.cmt },
+        GPRMB: Object.assign({ Status: "A", Lat: Math.fround(p.lat), Lon: Math.fround(p.lon) }, rmb) }, o) });
+    for (const p of points) {
+        assert.equal(pl.radaraltimeterApOn(st(p), sent, 1500), "LIRZ 01");
+        assert.equal(pl.radaraltimeterApOn(st(p), null, 1500), "LIRZ 01", "after a reload, from the comment");
+    }
+    const p = points[2];
+    assert.equal(pl.radaraltimeterApOn(st(p), sent, 4500), null, "stale");
+    assert.equal(pl.radaraltimeterApOn(st(p, { Active: false }), sent, 1500), null);
+    assert.equal(pl.radaraltimeterApOn(st(p, { External: true }), sent, 1500), null);
+    assert.equal(pl.radaraltimeterApOn(st(p, {}, { Status: "V" }), sent, 1500), null, "reached");
+    assert.equal(pl.radaraltimeterApOn(st(p, {}, { Lat: 44 }), sent, 1500), null, "another route");
+});
+
+test("the autopilot refuses rather than engage blind", () => {
+    const points = pl.radaraltimeterApPoints(est(), 60, 3);
+    const last = { at: 1000, status: { Active: false, External: false } };
+    const no = (a, s, l) => pl.radaraltimeterApRefusal(a, s, l, 1500);
+    assert.equal(no(points, FLYING, last), "");
+    assert.equal(no(null, FLYING, last), "NO RUNWAY");
+    assert.equal(no(points, Object.assign({}, FLYING, { GPSFixQuality: 0 }), last), "NO GPS");
+    assert.equal(no(points, FLYING, undefined), "NOT ENABLED");
+    assert.equal(no(points, FLYING, { at: 1000, status: { External: true } }), "EXTERNAL NAV");
+});
